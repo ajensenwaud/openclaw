@@ -1,5 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
 import type { SystemAgentSetupDetectResult } from "../../api/types.ts";
+import { renderProviderBrandIcon } from "../../components/provider-icon.ts";
 import { t } from "../../i18n/index.ts";
 import "../../styles/model-setup.css";
 import type {
@@ -20,9 +21,14 @@ function renderProviderIcon(
   label: string,
   className = "",
 ) {
+  if (!label.trim()) {
+    return nothing;
+  }
   const blobUrl = icon ? props.iconUrls[icon] : undefined;
   if (!icon || !blobUrl) {
-    return nothing;
+    return renderProviderBrandIcon(label, {
+      className: `model-setup__icon ${className}`.trim(),
+    });
   }
   return html`<img
     class=${`model-setup__icon ${className}`.trim()}

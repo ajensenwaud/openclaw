@@ -159,6 +159,10 @@ describe("renderModelSetup", () => {
     expect(container.querySelector('input[type="password"]')).not.toBeNull();
     expect(container.querySelector("details")?.open).toBe(false);
     expect(container.querySelectorAll("img")).toHaveLength(3);
+    expect(
+      container.querySelector('[data-auth-choice="other-device"] .provider-brand-icon--fallback')
+        ?.textContent,
+    ).toContain("O");
   });
 
   it("renders recommended install cards only when candidates and sign-ins are empty", () => {
@@ -196,6 +200,44 @@ describe("renderModelSetup", () => {
 
     expect(container.querySelectorAll("img")).toHaveLength(0);
     expect(container.innerHTML).not.toContain("https://cdn.example.com");
+    expect(container.querySelectorAll(".model-setup__icon")).toHaveLength(4);
+    expect(container.querySelectorAll(".provider-brand-icon--fallback")).toHaveLength(2);
+    expect(
+      container.querySelector('[data-candidate-kind="codex-cli"] .provider-brand-icon--fallback')
+        ?.textContent,
+    ).toContain("C");
+  });
+
+  it("reports a failed blob image and renders the fallback on the next view", () => {
+    const onIconError = vi.fn();
+    const container = mount(props({ onIconError }));
+    const image = container.querySelector<HTMLImageElement>(
+      '[data-candidate-kind="codex-cli"] img',
+    );
+
+    image?.dispatchEvent(new Event("error"));
+    expect(onIconError).toHaveBeenCalledWith("https://cdn.example.com/codex.png");
+
+    render(renderModelSetup(props({ iconUrls: {}, onIconError })), container);
+    const fallback = container.querySelector(
+      '[data-candidate-kind="codex-cli"] .provider-brand-icon--fallback',
+    );
+    expect(fallback?.textContent).toContain("C");
+    expect(container.querySelector('[data-candidate-kind="codex-cli"] img')).toBeNull();
+  });
+
+  it("does not render a placeholder badge before a manual provider is selected", () => {
+    const container = mount(
+      props({
+        page: {
+          phase: "ready",
+          result: { ...detected, manualProviders: [] },
+        },
+        manualProviderId: "",
+      }),
+    );
+
+    expect(container.querySelector(".model-setup__manual-provider .model-setup__icon")).toBeNull();
   });
 
   it("renders admin and older-gateway gates without actions", () => {

@@ -56,6 +56,7 @@ describeControlUiE2e("Control UI Model Setup mocked Gateway E2E", () => {
               modelRef: "openai/gpt-5",
               recommended: true,
               credentials: true,
+              icon: "https://cdn.example.com/codex.png",
             },
           ],
           manualProviders: [{ id: "openai", label: "OpenAI" }],
@@ -81,6 +82,9 @@ describeControlUiE2e("Control UI Model Setup mocked Gateway E2E", () => {
       expect(response?.status()).toBe(200);
       await page.getByRole("heading", { name: "Connect your AI" }).waitFor();
       const candidate = page.locator('[data-candidate-kind="codex-cli"]');
+      const fallbackIcon = candidate.locator(".model-setup__icon.provider-brand-icon--fallback");
+      await fallbackIcon.waitFor();
+      expect((await fallbackIcon.textContent())?.trim()).toBe("C");
       await candidate.getByRole("button", { name: "Test & use" }).click();
 
       const detect = await gateway.waitForRequest("openclaw.setup.detect");
