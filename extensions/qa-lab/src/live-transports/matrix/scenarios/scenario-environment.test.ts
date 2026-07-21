@@ -120,6 +120,13 @@ describe("matrix scenario environment", () => {
       restartDelayMs: 0,
       timeoutMs: 1_000,
     });
+    expect(gateway.call).toHaveBeenCalledWith(
+      "config.patch",
+      expect.objectContaining({
+        replacePaths: ["channels.matrix", "messages"],
+      }),
+      { timeoutMs: 60_000 },
+    );
     expect(gateway.call).toHaveBeenLastCalledWith(
       "exec.approval.request",
       { id: "approval-1" },
@@ -213,5 +220,87 @@ describe("matrix scenario environment", () => {
       "channels.status",
     ]);
     expect(waitForConfigRestartSettle).not.toHaveBeenCalled();
+  });
+
+  it("replaces agent and tool roots only when the scenario overrides them", async () => {
+    vi.useFakeTimers();
+    let configReadCount = 0;
+    const gateway = {
+      baseUrl: "http://127.0.0.1:12345",
+      runtimeEnv: {},
+      tempRoot: "/tmp/matrix-qa",
+      workspaceDir: "/tmp/matrix-qa/workspace",
+      call: vi.fn(async (method: string) => {
+        if (method === "config.get") {
+          configReadCount += 1;
+          if (configReadCount === 1) {
+            return { config: {} };
+          }
+          if (configReadCount === 2) {
+            return { hash: "config-hash" };
+          }
+          return {
+            appliedConfigHash: "patched-config-hash",
+            configRevisionHash: "patched-config-hash",
+            hash: "patched-config-hash",
+          };
+        }
+        if (method === "config.patch") {
+          return { hash: "patched-config-hash" };
+        }
+        if (method === "channels.status") {
+          return {
+            channelAccounts: {
+              matrix: [
+                {
+                  accountId: "sut",
+                  connected: true,
+                  healthState: "healthy",
+                  lastStartAt: 100,
+                  restartPending: false,
+                  running: true,
+                },
+              ],
+            },
+          };
+        }
+        throw new Error(`unexpected gateway method ${method}`);
+      }),
+    };
+    const environment = createMatrixQaScenarioEnvironment({
+      accountId: "sut",
+      harness: { baseUrl: "http://127.0.0.1:8008", recording: {} } as never,
+      observedEvents: [],
+      provisioning: {
+        driver: { accessToken: "fixture", userId: "@driver:test" },
+        observer: { accessToken: "fixture", userId: "@observer:test" },
+        roomId: "!room:test",
+        sut: { accessToken: "fixture", userId: "@sut:test" },
+        topology: { rooms: [] },
+      } as never,
+    });
+
+    const preparing = environment.prepareFlow({
+      config: {
+        matrixConfigOverrides: {
+          agentDefaults: { blockStreamingChunk: { maxChars: 48 } },
+          toolProfile: "coding",
+        },
+      },
+      gateway,
+      outputDir: "/tmp/matrix-qa/output",
+      timeoutMs: 1_000,
+      waitForConfigRestartSettle: vi.fn(),
+    });
+    await vi.runAllTimersAsync();
+    await preparing;
+
+    expect(gateway.call).toHaveBeenCalledWith(
+      "config.patch",
+      expect.objectContaining({
+        replacePaths: ["channels.matrix", "messages", "agents.defaults", "tools"],
+      }),
+      { timeoutMs: 60_000 },
+    );
   });
 });
